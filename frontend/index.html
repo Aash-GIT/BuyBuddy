@@ -1,0 +1,321 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>BuyBuddy - Your AI Shopping Companion</title>
+
+    <!-- CSS -->
+    <link rel="stylesheet" href="css/style.css">
+
+    <!-- Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap"
+          rel="stylesheet">
+</head>
+
+<body>
+
+    <!-- =================================
+         DEMO SHOPPING WEBSITE
+    ================================== -->
+
+    <main class="shopping-page">
+
+        <!-- Navigation Bar -->
+        <nav class="navbar">
+
+            <h2>ShopEase <span>🛍️</span></h2>
+
+            <div>
+                Home &nbsp; Products &nbsp; Offers
+            </div>
+
+        </nav>
+
+
+        <!-- Hero Section -->
+        <section class="hero">
+
+            <p class="tagline">
+                SMARTER SHOPPING STARTS HERE
+            </p>
+
+            <h1>Find what you love.</h1>
+
+            <p>
+                Discover products that match your style and budget.
+            </p>
+
+            <button type="button" class="shop-btn">
+                Explore Products
+            </button>
+
+        </section>
+
+
+        <!-- Product Categories -->
+        <section class="products-demo">
+
+            <h2>Popular Categories</h2>
+
+            <div class="category-grid">
+
+                <div class="category">
+                    🎧
+                    <p>Headphones</p>
+                </div>
+
+                <div class="category">
+                    💻
+                    <p>Laptops</p>
+                </div>
+
+                <div class="category">
+                    ⌚
+                    <p>Smart Watches</p>
+                </div>
+
+                <div class="category">
+                    📱
+                    <p>Mobiles</p>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+
+
+    <!-- =================================
+         FLOATING BUYBUDDY MASCOT
+    ================================== -->
+
+    <div class="buybuddy-widget">
+
+
+        <!-- Mascot Button -->
+        <button
+            type="button"
+            id="mascotButton"
+            class="mascot-button"
+            aria-label="Open BuyBuddy assistant">
+
+            <span class="mascot-glow"></span>
+
+            <img 
+            id="mascotFace"
+            class="mascot-face"
+            src="assets/mascot-happy.png"
+            alt="BuyBuddy mascot"
+            >
+
+            <span class="notification-dot"></span>
+
+        </button>
+
+
+
+        <!-- =================================
+             CHAT WINDOW
+        ================================== -->
+
+        <section
+            id="chatWindow"
+            class="chat-window hidden"
+            aria-label="BuyBuddy chat assistant">
+
+
+            <!-- CHAT HEADER -->
+            <header class="chat-header">
+
+
+                <!-- Bot Profile -->
+                <div class="bot-profile">
+
+                    <div class="bot-avatar">
+                        <img
+                            id="mascotHeaderFace"
+                            src="assets/mascot-happy.png"
+                            alt="BuyBuddy"
+                        >
+                    </div> 
+
+                    <div>
+
+                        <h3>BuyBuddy</h3>
+
+                        <span class="online-status">
+                            <span></span>
+                            Online & ready to help
+                        </span>
+
+                    </div>
+
+                </div>
+
+
+
+                <!-- Minimize and Close Buttons -->
+                <div class="header-actions">
+
+                    <button
+                        type="button"
+                        id="minimizeButton"
+                        aria-label="Minimize chat"
+                        title="Minimize">
+
+                        −
+
+                    </button>
+
+
+                    <button
+                        type="button"
+                        id="closeButton"
+                        aria-label="Close chat"
+                        title="Close">
+
+                        ×
+
+                    </button>
+
+                </div>
+
+            </header>
+
+
+
+            <!-- =================================
+                 CHAT MESSAGES
+            ================================== -->
+
+            <div id="chatMessages" class="chat-messages">
+
+
+                <!-- Welcome Message -->
+                <div class="message bot-message">
+
+                    <div class="message-avatar">
+                        <img
+                            src="assets/mascot-happy.png"
+                            alt="BuyBuddy"
+                        >
+                    </div>
+
+
+                    <div class="message-content">
+
+                        <p>
+                            Hi there! I'm
+                            <strong>BuyBuddy</strong>! ✨
+                        </p>
+
+                        <p>
+                            Your little shopping companion is here!
+                            What are we looking for today?
+                        </p>
+
+                        <span class="message-time">
+                            Just now
+                        </span>
+
+                    </div>
+
+                </div>
+
+
+
+                <!-- QUICK SUGGESTIONS -->
+                <div class="suggestions">
+
+                    <p>QUICK SUGGESTIONS</p>
+
+
+                    <button
+                        type="button"
+                        class="suggestion-btn">
+
+                        🔍 Find products
+
+                    </button>
+
+
+                    <button
+                        type="button"
+                        class="suggestion-btn">
+
+                        ⭐ Compare products
+
+                    </button>
+
+
+                    <button
+                        type="button"
+                        class="suggestion-btn">
+
+                        🏷️ Find best deals
+
+                    </button>
+
+                </div>
+
+            </div>
+
+
+
+            <!-- =================================
+                 CHAT INPUT AREA
+            ================================== -->
+
+            <footer class="chat-input-area">
+
+
+                <input
+                    type="text"
+                    id="userInput"
+                    placeholder="Ask me anything..."
+                    autocomplete="off"
+                    aria-label="Enter your message">
+
+
+                <button
+                    type="button"
+                    id="sendButton"
+                    aria-label="Send message">
+
+                    ➤
+
+                </button>
+
+            </footer>
+
+
+
+            <!-- CHAT FOOTER -->
+            <div class="chat-footer">
+
+                Made with 💜 by BuyBuddy
+
+            </div>
+
+
+        </section>
+
+    </div>
+
+
+
+    <!-- =================================
+         JAVASCRIPT
+    ================================== -->
+
+    <script src="js/app.js"></script>
+
+</body>
+
+</html>
