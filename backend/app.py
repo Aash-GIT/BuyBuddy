@@ -309,17 +309,13 @@ def process_preferences(
     )
 
     if needs_extraction:
-
-        new_preferences = sanitize_preferences(
-            extract_preferences(message)
+         new_preferences = sanitize_preferences(
+        extract_preferences(
+            message,
+            current_preferences=session["preferences"]
+        )
         )
 
-        new_preferences["category"] = (
-            standardize_category(
-                new_preferences["category"],
-                message
-            )
-        )
 
     # Explicit contextual operations take priority
     # over LLM-generated budget values.
