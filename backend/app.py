@@ -11,6 +11,12 @@ from recommendation import get_recommendations
 from product_normalizer import normalize_products
 from intent_detector import detect_intent
 
+from context_engine import (
+    analyze_context,
+    apply_context_changes,
+    parse_amount
+)
+
 from conversation_memory import (
     create_session,
     get_session,
@@ -26,7 +32,8 @@ from response_engine import (
     budget_analysis_response,
     feature_inquiry_response,
     purchase_evaluation_response,
-    recommendation_response
+    recommendation_response,
+    format_price
 )
 
 from comparison_engine import (
@@ -40,7 +47,7 @@ CORS(app)
 
 
 # ==================================================
-# 1. HELPER FUNCTIONS
+# 1. BASIC HELPER FUNCTIONS
 # ==================================================
 
 def empty_preferences():
@@ -71,53 +78,7 @@ def valid_budget(value):
 
 
 # ==================================================
-# 2. EXPLICIT BUDGET EXTRACTION
-# ==================================================
-
-def extract_explicit_budget(message):
-
-    patterns = [
-
-        r"(?:₹|rs\.?|inr)\s*(\d[\d,]*(?:\.\d+)?)",
-
-        r"(\d[\d,]*(?:\.\d+)?)\s*(?:rupees|inr)\b",
-
-        r"(?:under|below|within|up to|less than|maximum)"
-        r"\s+(?:₹|rs\.?\s*)?(\d[\d,]*(?:\.\d+)?)",
-
-        r"\bbudget\s*(?:of|is|to|:)?\s*"
-        r"(?:₹|rs\.?\s*)?(\d[\d,]*(?:\.\d+)?)"
-    ]
-
-    for pattern in patterns:
-
-        match = re.search(
-            pattern,
-            message,
-            re.IGNORECASE
-        )
-
-        if match:
-
-            try:
-
-                budget = float(
-                    match.group(1).replace(",", "")
-                )
-
-                if valid_budget(budget):
-
-                    return budget
-
-            except ValueError:
-
-                continue
-
-    return None
-
-
-# ==================================================
-# 3. PREFERENCE VALIDATION
+# 2. PREFERENCE VALIDATION
 # ==================================================
 
 def sanitize_preferences(data):
@@ -148,6 +109,10 @@ def sanitize_preferences(data):
 
         cleaned["budget"] = budget
 
+    elif isinstance(budget, str):
+
+        cleaned["budget"] = parse_amount(budget)
+
     if isinstance(features, list):
 
         cleaned["features"] = [
@@ -164,7 +129,7 @@ def sanitize_preferences(data):
 
 
 # ==================================================
-# 4. CATEGORY STANDARDIZATION
+# 3. CATEGORY STANDARDIZATION
 # ==================================================
 
 def standardize_category(category, message):
@@ -186,22 +151,39 @@ def standardize_category(category, message):
         return "smartwatches"
 
     aliases = {
+
         "headphone": "headphones",
+
         "headset": "headphones",
+
         "headsets": "headphones",
+
         "earphone": "earbuds",
+
         "earphones": "earbuds",
+
         "earbud": "earbuds",
+
         "laptop": "laptops",
+
         "notebook": "laptops",
+
         "notebooks": "laptops",
+
         "mobile": "smartphones",
+
         "mobiles": "smartphones",
+
         "smartphone": "smartphones",
+
         "smartwatch": "smartwatches",
+
         "speaker": "speakers",
+
         "keyboard": "keyboards",
+
         "tablet": "tablets",
+
         "monitor": "monitors"
     }
 
@@ -209,10 +191,58 @@ def standardize_category(category, message):
 
 
 # ==================================================
-# 5. UPDATE SHOPPING PREFERENCES
+# 4. ADDITIONAL EXPLICIT BUDGET DETECTION
 # ==================================================
 
-def process_preferences(session, message, intent):
+def extract_explicit_budget(message):
+
+    amount_pattern = (
+        r"((?:₹|rs\.?|inr)?\s*"
+        r"\d[\d,]*(?:\.\d+)?"
+        r"\s*(?:thousand|lakhs?|lacs?|k|l)?"
+        r"\s*(?:rupees|inr)?)"
+        r"(?![\w.%])"
+    )
+
+    patterns = [
+
+        r"\bwithin\s+" + amount_pattern,
+
+        r"\bbudget\s+(?:of\s+|is\s+|to\s+)?"
+        + amount_pattern
+    ]
+
+    for pattern in patterns:
+
+        match = re.search(
+            pattern,
+            message,
+            re.IGNORECASE
+        )
+
+        if match:
+
+            amount = parse_amount(
+                match.group(1)
+            )
+
+            if amount is not None:
+
+                return amount
+
+    return None
+
+
+# ==================================================
+# 5. CONTEXTUAL PREFERENCE PROCESSING
+# ==================================================
+
+def process_preferences(
+    session,
+    message,
+    intent,
+    context
+):
 
     extraction_intents = {
 
@@ -220,12 +250,65 @@ def process_preferences(session, message, intent):
 
         "preference_refinement",
 
-        "budget_refinement",
+        "budget_refinement"
     }
+
+    budget_intents = extraction_intents | {
+
+        "budget_analysis",
+
+        "purchase_evaluation",
+
+        "product_comparison"
+    }
+
+    budget_operation = context[
+        "budget_operation"
+    ]
+
+    action = budget_operation["action"]
+
+    # Preserve preferences for unrelated messages
+
+    if intent not in budget_intents:
+
+        return session["preferences"]
+
+    # Do not modify memory for invalid budget requests
+
+    if action == "clarify":
+
+        return session["preferences"]
 
     new_preferences = empty_preferences()
 
-    if intent in extraction_intents:
+    # Use Ollama for discovery and ordinary refinements.
+    # Pure budget operations can bypass the LLM.
+
+    needs_extraction = (
+
+        intent == "product_discovery"
+
+        or (
+
+            intent == "preference_refinement"
+
+            and not context["clear_brand"]
+
+            and not context["removed_features"]
+        )
+
+        or (
+
+            intent == "budget_refinement"
+
+            and action == "none"
+
+            and not context["cheaper_requested"]
+        )
+    )
+
+    if needs_extraction:
 
         new_preferences = sanitize_preferences(
             extract_preferences(message)
@@ -238,13 +321,14 @@ def process_preferences(session, message, intent):
             )
         )
 
-    budget_intents = extraction_intents | {
-        "budget_analysis",
-        "purchase_evaluation"
-        "product_comparison"
-    }
+    # Explicit contextual operations take priority
+    # over LLM-generated budget values.
 
-    if intent in budget_intents:
+    if action != "none":
+
+        new_preferences["budget"] = None
+
+    else:
 
         explicit_budget = extract_explicit_budget(
             message
@@ -256,7 +340,8 @@ def process_preferences(session, message, intent):
                 explicit_budget
             )
 
-    # Changing category starts a new product search
+    # Clear old brand and features when changing category
+
     old_category = session["preferences"].get(
         "category"
     )
@@ -275,14 +360,152 @@ def process_preferences(session, message, intent):
 
         session["preferences"]["features"] = []
 
-    return update_preferences(
+    # Apply ordinary extracted preferences
+
+    preferences = update_preferences(
         session,
         new_preferences
     )
 
+    # Apply deterministic contextual operations
+
+    preferences = apply_context_changes(
+        preferences,
+        context
+    )
+
+    session["preferences"] = preferences
+
+    return preferences
+
 
 # ==================================================
-# 6. CURRENT PRODUCT SELECTION
+# 6. CONTEXTUAL RESPONSE GENERATION
+# ==================================================
+
+def contextual_confirmation(context):
+
+    messages = []
+
+    operation = context["budget_operation"]
+
+    action = operation["action"]
+
+    if action == "set":
+
+        messages.append(
+
+            "Your budget is now "
+
+            + format_price(operation["value"])
+
+            + "."
+        )
+
+    elif action == "clear":
+
+        messages.append(
+            "I've removed your budget limit."
+        )
+
+    if context["clear_brand"]:
+
+        messages.append(
+            "I'll consider all brands."
+        )
+
+    removed_features = context[
+        "removed_features"
+    ]
+
+    if removed_features:
+
+        messages.append(
+
+            "I've removed these feature preferences: "
+
+            + ", ".join(removed_features)
+
+            + "."
+        )
+
+    return " ".join(messages)
+
+
+def budget_clarification(context):
+
+    reason = context[
+        "budget_operation"
+    ].get("reason")
+
+    if reason == "missing_budget":
+
+        return (
+            "I don't have a previous budget to adjust. "
+            "What is your maximum budget?"
+        )
+
+    if reason == "invalid_budget":
+
+        return (
+            "That change would produce an invalid budget. "
+            "Please provide a positive budget amount."
+        )
+
+    return (
+        "Could you clarify the budget amount "
+        "you want to use?"
+    )
+
+
+# ==================================================
+# 7. CHEAPER PRODUCT SELECTION
+# ==================================================
+
+def get_cheaper_recommendations(
+    products,
+    preferences
+):
+
+    reference_price = preferences.get(
+        "budget"
+    )
+
+    if not valid_budget(reference_price):
+
+        return None
+
+    recommendations = get_recommendations(
+        products,
+        preferences
+    )
+
+    cheaper_products = [
+
+        product
+
+        for product in recommendations
+
+        if valid_budget(product.get("price"))
+
+        and product["price"] < reference_price
+    ]
+
+    cheaper_products.sort(
+
+        key=lambda product: (
+
+            product["price"],
+
+            -product.get("match_score", 0)
+        )
+    )
+
+    return cheaper_products[:5]
+
+
+# ==================================================
+# 8. CURRENT PRODUCT SELECTION
 # ==================================================
 
 def select_current_product(products):
@@ -295,7 +518,7 @@ def select_current_product(products):
 
 
 # ==================================================
-# 7. GENERAL AI CONVERSATION
+# 9. GENERAL AI CONVERSATION
 # ==================================================
 
 def general_ai_response(message):
@@ -304,20 +527,16 @@ def general_ai_response(message):
 
         f"User message: {message}\n\n"
 
-        "You are BuyBuddy, a friendly shopping "
-        "assistant.\n"
+        "You are BuyBuddy, a friendly shopping assistant.\n"
 
-        "Explain shopping concepts and your "
-        "capabilities naturally.\n"
+        "Explain shopping concepts and your capabilities.\n"
 
-        "Do not invent specific product prices, "
-        "ratings, specifications or availability.\n"
+        "Do not invent specific product prices, ratings, "
+        "specifications or availability.\n"
 
-        "You cannot purchase products or modify "
-        "the user's shopping cart.\n"
+        "You cannot purchase products or modify carts.\n"
 
-        "You can analyze product information "
-        "provided by supported shopping websites.\n"
+        "You can analyze supplied website product data.\n"
 
         "Keep the response concise."
     )
@@ -332,13 +551,13 @@ def general_ai_response(message):
 
         return (
             "I'm BuyBuddy, your shopping assistant. "
-            "I can help analyze products, check budgets "
+            "I can analyze products, check budgets "
             "and compare available options."
         )
 
 
 # ==================================================
-# 8. BACKEND HEALTH CHECK
+# 10. BACKEND HEALTH CHECK
 # ==================================================
 
 @app.route("/", methods=["GET"])
@@ -360,13 +579,15 @@ def home():
 
             "comparison": True,
 
-            "conversation_memory": True
+            "conversation_memory": True,
+
+            "contextual_intelligence": True
         }
     })
 
 
 # ==================================================
-# 9. CREATE SESSION
+# 11. CREATE SESSION
 # ==================================================
 
 @app.route("/api/session", methods=["POST"])
@@ -383,7 +604,7 @@ def new_session():
 
 
 # ==================================================
-# 10. RESET SESSION
+# 12. RESET SESSION
 # ==================================================
 
 @app.route("/api/reset", methods=["POST"])
@@ -424,7 +645,7 @@ def reset_session():
 
 
 # ==================================================
-# 11. PRODUCT COMPARISON ENDPOINT
+# 13. PRODUCT COMPARISON ENDPOINT
 # ==================================================
 
 @app.route("/api/compare", methods=["POST"])
@@ -488,7 +709,7 @@ def compare():
 
 
 # ==================================================
-# 12. MAIN CHAT ENDPOINT
+# 14. MAIN CHAT ENDPOINT
 # ==================================================
 
 @app.route("/api/chat", methods=["POST"])
@@ -508,7 +729,7 @@ def chat():
 
     raw_products = data.get("products", [])
 
-    # Validate incoming request
+    # Validate request
 
     if not isinstance(user_message, str):
 
@@ -534,25 +755,31 @@ def chat():
             "error": "Products must be a list."
         }), 400
 
-    # Retrieve session
+    # Retrieve existing conversation
 
     session_id, session = get_session(
         session_id
     )
 
-    # Normalize website products
-
     products = normalize_products(
         raw_products
     )
 
-    # Identify user intent
+    # Analyze message using existing preferences
 
-    intent = detect_intent(
-        user_message
+    context = analyze_context(
+
+        user_message,
+
+        session["preferences"]
     )
 
-    # Initialize response fields
+    intent = detect_intent(
+
+        user_message,
+
+        session["preferences"]
+    )
 
     recommendations = []
 
@@ -560,27 +787,53 @@ def chat():
 
     mascot_state = "happy"
 
-    # Reset preferences when requested
+    confirmation = ""
+
+    # Reset conversation if requested
 
     if intent == "reset_preferences":
 
         clear_session(session)
 
-    # Extract and update preferences
+        preferences = session["preferences"]
 
-    preferences = process_preferences(
-        session,
-        user_message,
-        intent
-    )
+    else:
 
-    # Identify the current product
+        preferences = process_preferences(
+
+            session,
+
+            user_message,
+
+            intent,
+
+            context
+        )
+
+        if intent in {
+
+            "product_discovery",
+
+            "preference_refinement",
+
+            "budget_refinement",
+
+            "budget_analysis",
+
+            "purchase_evaluation",
+
+            "product_comparison"
+        }:
+
+            if context["budget_operation"]["action"] != "clarify":
+
+                confirmation = contextual_confirmation(
+                    context
+                )
 
     current_product = select_current_product(
         products
     )
-
-    # Store user message
 
     add_to_history(
         session,
@@ -589,26 +842,16 @@ def chat():
     )
 
     # ==============================================
-    # INTENT-BASED ROUTING
+    # INTENT ROUTING
     # ==============================================
-
-    # 1. GREETING
 
     if intent == "greeting":
 
         reply = greeting_response()
 
-        mascot_state = "happy"
-
-    # 2. ACKNOWLEDGEMENT
-
     elif intent == "acknowledgement":
 
         reply = acknowledgement_response()
-
-        mascot_state = "happy"
-
-    # 3. RESET PREFERENCES
 
     elif intent == "reset_preferences":
 
@@ -618,9 +861,34 @@ def chat():
             "What are you looking for?"
         )
 
-        mascot_state = "happy"
+    # Invalid contextual budget operations
 
-    # 4. PRODUCT ANALYSIS
+    elif (
+        intent in {
+
+            "product_discovery",
+
+            "budget_refinement",
+
+            "preference_refinement",
+
+            "budget_analysis",
+
+            "purchase_evaluation",
+
+            "product_comparison"
+        }
+
+        and context["budget_operation"]["action"] == "clarify"
+    ):
+
+        reply = budget_clarification(
+            context
+        )
+
+        mascot_state = "curious"
+
+    # Product analysis
 
     elif intent == "product_analysis":
 
@@ -640,7 +908,7 @@ def chat():
 
         mascot_state = "curious"
 
-    # 5. BUDGET ANALYSIS
+    # Budget analysis
 
     elif intent == "budget_analysis":
 
@@ -661,7 +929,7 @@ def chat():
 
         mascot_state = "curious"
 
-    # 6. FEATURE INQUIRY
+    # Feature inquiry
 
     elif intent == "feature_inquiry":
 
@@ -681,7 +949,7 @@ def chat():
 
         mascot_state = "curious"
 
-    # 7. PURCHASE EVALUATION
+    # Purchase evaluation
 
     elif intent == "purchase_evaluation":
 
@@ -702,7 +970,7 @@ def chat():
 
         mascot_state = "curious"
 
-    # 8. PRODUCT COMPARISON
+    # Product comparison
 
     elif intent == "product_comparison":
 
@@ -719,7 +987,74 @@ def chat():
             "curious" if comparison else "confused"
         )
 
-    # 9. PRODUCT DISCOVERY AND REFINEMENT
+    # Cheaper alternatives
+
+    elif (
+        intent == "budget_refinement"
+
+        and context["cheaper_requested"]
+    ):
+
+        cheaper_products = get_cheaper_recommendations(
+            products,
+            preferences
+        )
+
+        if cheaper_products is None:
+
+            reply = (
+                "What price should I look below? "
+                "Tell me your maximum budget."
+            )
+
+            mascot_state = "curious"
+
+        elif not products:
+
+            reply = (
+                "Open a shopping results page so I "
+                "can look for lower-priced alternatives."
+            )
+
+            mascot_state = "curious"
+
+        elif cheaper_products:
+
+            recommendations = cheaper_products
+
+            reply = (
+
+                "Here are lower-priced options below "
+                "your current budget, ordered by price.\n\n"
+
+                + recommendation_response(
+                    recommendations,
+                    preferences
+                )
+            )
+
+            # The list is sorted by price, not match score.
+            # Remove the ordinary ranking claim.
+
+            reply = "\n".join(
+
+                line for line in reply.splitlines()
+
+                if "ranks highest according to" not in line
+            )
+
+            mascot_state = "excited"
+
+        else:
+
+            reply = (
+                "I couldn't confirm any lower-priced "
+                "matches among the supplied products."
+            )
+
+            mascot_state = "confused"
+
+    # Product discovery and preference refinement
 
     elif intent in {
 
@@ -732,9 +1067,10 @@ def chat():
 
         if (
             intent == "budget_refinement"
-            and extract_explicit_budget(
-                user_message
-            ) is None
+
+            and context["budget_operation"]["action"] == "none"
+
+            and not confirmation
         ):
 
             reply = (
@@ -747,12 +1083,16 @@ def chat():
         elif products:
 
             recommendations = get_recommendations(
+
                 products,
+
                 preferences
             )[:5]
 
             reply = recommendation_response(
+
                 recommendations,
+
                 preferences
             )
 
@@ -768,7 +1108,6 @@ def chat():
         else:
 
             reply = (
-                "I understand what you're looking for! "
                 "Open a relevant product page or shopping "
                 "search results so I can analyze the "
                 "available products."
@@ -776,7 +1115,7 @@ def chat():
 
             mascot_state = "curious"
 
-    # 10. GENERAL CONVERSATION
+    # General conversation
 
     else:
 
@@ -784,21 +1123,24 @@ def chat():
             user_message
         )
 
-        mascot_state = "happy"
+    # Add confirmation of contextual updates
 
-    # ==============================================
-    # STORE ASSISTANT RESPONSE
-    # ==============================================
+    if confirmation:
+
+        reply = confirmation + "\n\n" + reply
+
+    # Store assistant reply
 
     add_to_history(
+
         session,
+
         "assistant",
+
         reply
     )
 
-    # ==============================================
-    # DEBUG INFORMATION
-    # ==============================================
+    # Debug information
 
     print("\n--- BUYBUDDY REQUEST ---")
 
@@ -806,23 +1148,21 @@ def chat():
 
     print("Message:", user_message)
 
-    print("Detected intent:", intent)
+    print("Intent:", intent)
+
+    print("Context:", context)
 
     print("Preferences:", preferences)
 
-    print("Raw products received:", len(raw_products))
+    print("Products received:", len(raw_products))
 
-    print("Normalized products:", len(products))
+    print("Products analyzed:", len(products))
 
     print("Recommendations:", len(recommendations))
 
     print("Comparison generated:", comparison is not None)
 
-    print("Mascot state:", mascot_state)
-
-    # ==============================================
-    # UNIFIED JSON RESPONSE
-    # ==============================================
+    # Unified API response
 
     return jsonify({
 
@@ -853,7 +1193,7 @@ def chat():
 
 
 # ==================================================
-# 13. START FLASK SERVER
+# 15. START FLASK SERVER
 # ==================================================
 
 if __name__ == "__main__":

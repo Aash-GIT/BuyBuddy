@@ -1,6 +1,8 @@
 
 import re
 
+from context_engine import analyze_context
+
 
 INTENT_PATTERNS = {
 
@@ -80,7 +82,9 @@ INTENT_PATTERNS = {
         r"\bdecrease\b.*\bbudget\b",
         r"\breduce\b.*\bbudget\b",
         r"\bchange\b.*\bbudget\b",
-        r"\bmy new budget\b"
+        r"\bmy new budget\b",
+        r"\bmy budget is\b",
+        r"\bno budget limit\b"
     ],
 
     "preference_refinement": [
@@ -90,7 +94,9 @@ INTENT_PATTERNS = {
         r"\bchange\b.*\bbrand\b",
         r"\bnot this brand\b",
         r"\bother brands\b",
-        r"\binstead of\b"
+        r"\binstead of\b",
+        r"\bany brand\b",
+        r"\bno brand preference\b"
     ],
 
     "product_discovery": [
@@ -109,7 +115,7 @@ INTENT_PATTERNS = {
 }
 
 
-def detect_intent(message):
+def detect_intent(message, preferences=None):
 
     if not isinstance(message, str):
         return "general_conversation"
@@ -119,7 +125,10 @@ def detect_intent(message):
     if not message:
         return "general_conversation"
 
-    # Detect simple greetings
+    preferences = preferences or {}
+
+    # Simple greetings
+
     if re.fullmatch(
         r"(hi|hello|hey|good morning|good evening)"
         r"(\s+buybuddy)?[!. ]*",
@@ -127,7 +136,8 @@ def detect_intent(message):
     ):
         return "greeting"
 
-    # Detect simple acknowledgements
+    # Simple acknowledgements
+
     if re.fullmatch(
         r"(thanks|thank you|okay|ok|cool|great|nice)"
         r"(\s+buybuddy)?[!. ]*",
@@ -135,7 +145,83 @@ def detect_intent(message):
     ):
         return "acknowledgement"
 
-    # Check intent patterns in priority order
+    # Analyze contextual operations
+
+    context = analyze_context(
+        message,
+        preferences
+    )
+
+    budget_action = context[
+        "budget_operation"
+    ]["action"]
+
+    # Explicit complete conversation reset
+
+    if re.search(
+        r"\b(?:start over|new chat)\b|"
+        r"\b(?:reset|clear|forget)\b.*"
+        r"\b(?:preferences|requirements|memory|conversation)\b",
+        message
+    ):
+        return "reset_preferences"
+
+    # Preserve the purpose of product questions
+
+    protected_intents = [
+
+        "product_comparison",
+
+        "budget_analysis",
+
+        "purchase_evaluation",
+
+        "feature_inquiry",
+
+        "product_analysis"
+    ]
+
+    for intent in protected_intents:
+
+        for pattern in INTENT_PATTERNS[intent]:
+
+            if re.search(pattern, message):
+
+                return intent
+
+    # Preference removal
+
+    if (
+        context["clear_brand"]
+        or context["removed_features"]
+    ):
+
+        return "preference_refinement"
+
+    # Cheaper alternatives
+
+    if context["cheaper_requested"]:
+
+        return "budget_refinement"
+
+    # Preserve product discovery requests
+
+    for pattern in INTENT_PATTERNS[
+        "product_discovery"
+    ]:
+
+        if re.search(pattern, message):
+
+            return "product_discovery"
+
+    # Contextual budget operations
+
+    if budget_action != "none":
+
+        return "budget_refinement"
+
+    # Remaining ordinary intents
+
     for intent, patterns in INTENT_PATTERNS.items():
 
         for pattern in patterns:
@@ -144,5 +230,4 @@ def detect_intent(message):
 
                 return intent
 
-    # Default intent
     return "general_conversation"
