@@ -139,7 +139,7 @@
 
                     <div class="bot-avatar">
                         <img
-                            id="mascotHeaderFace"
+                            id="headerMascot"
                             src="assets/mascot-happy.png"
                             alt="BuyBuddy"
                         >
@@ -149,9 +149,9 @@
 
                         <h3>BuyBuddy</h3>
 
-                        <span class="online-status">
-                            <span></span>
-                            Online & ready to help
+                        <span class="online-status" id="connectionStatus">
+                            <span id="statusDot"></span>
+                            <span id="statusText">Checking connection...</span>
                         </span>
 
                     </div>
@@ -163,25 +163,22 @@
                 <!-- Minimize and Close Buttons -->
                 <div class="header-actions">
 
-                    <button
-                        type="button"
-                        id="minimizeButton"
-                        aria-label="Minimize chat"
-                        title="Minimize">
-
-                        −
-
+                    <button id="newChatButton"
+                            aria-label="Start new chat"
+                            title="New Chat">
+                        +
                     </button>
 
+                    <button id="minimizeButton"
+                            aria-label="Minimize chat"
+                            title="Minimize">
+                        −
+                    </button>
 
-                    <button
-                        type="button"
-                        id="closeButton"
-                        aria-label="Close chat"
-                        title="Close">
-
+                    <button id="closeButton"
+                            aria-label="Close chat"
+                            title="Close">
                         ×
-
                     </button>
 
                 </div>
@@ -314,8 +311,15 @@
          JAVASCRIPT
     ================================== -->
 
-    <script src="js/app.js"></script>
+    <!-- BuyBuddy JavaScript Files -->
+
+<script src="js/mascot.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/comparison.js"></script>
+<script src="js/api.js"></script>
+<script src="js/product.js"></script>
+<script src="js/app.js"></script>
+<script src="js/widget.js"></script>
 
 </body>
-
 </html>
