@@ -29,7 +29,7 @@ async function getSessionId() {
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
-  // Gives the widget its design file (Person 3's CSS)
+  // Gives the widget its design file (kept for safety)
   if (request.type === "GET_CSS") {
     fetch(chrome.runtime.getURL("widget.css"))
       .then((res) => res.text())
@@ -52,7 +52,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           body: JSON.stringify({
             message: request.message,
             session_id: sessionId,
-            products: request.product ? [request.product] : []
+            products: request.products || []
           })
         });
 
