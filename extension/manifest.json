@@ -22,12 +22,19 @@
         "https://www.amazon.in/*",
         "https://www.flipkart.com/*"
       ],
-      "js": ["widget_css.js", "content.js"]
+      "js": [
+        "widget_css.js",
+        "widget/ui.js",
+        "widget/comparison.js",
+        "widget/app.js",
+        "widget/widget.js",
+        "content.js"
+      ]
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["assets/*.png", "widget.css"],
+      "resources": ["assets/*.png"],
       "matches": [
         "https://www.amazon.in/*",
         "https://www.flipkart.com/*"

@@ -664,3 +664,315 @@ body {
         transform: translateY(-4px);
     }
 }
+
+
+/* ==========================================
+   BUYBUDDY FRONTEND ENHANCEMENTS
+   ========================================== */
+
+
+/* 1. MASCOT IMAGE */
+
+.mascot-face {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.mascot-floating {
+    animation: mascotFloat 3s ease-in-out infinite;
+}
+
+@keyframes mascotFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+.bot-avatar img,
+.message-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+
+/* 2. HEADER BUTTONS */
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.header-actions button {
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.8);
+    color: #542c91;
+    font-size: 23px;
+    cursor: pointer;
+    transition: 0.25s ease;
+}
+
+.header-actions button:hover {
+    background: white;
+    transform: scale(1.08);
+}
+
+
+/* 3. CONNECTION STATUS */
+
+.online-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#statusDot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.status-online {
+    background: #22c55e;
+}
+
+.status-offline {
+    background: #ef4444;
+}
+
+
+/* 4. TYPING INDICATOR */
+
+.typing-bubble {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.typing-dot {
+    width: 7px;
+    height: 7px;
+    background: #8050ce;
+    border-radius: 50%;
+    animation: typingBounce 1s infinite;
+}
+
+.typing-dot:nth-child(2) {
+    animation-delay: 0.15s;
+}
+
+.typing-dot:nth-child(3) {
+    animation-delay: 0.3s;
+}
+
+@keyframes typingBounce {
+    0%, 60%, 100% {
+        transform: translateY(0);
+        opacity: 0.5;
+    }
+
+    30% {
+        transform: translateY(-6px);
+        opacity: 1;
+    }
+}
+
+
+/* 5. ERROR MESSAGE */
+
+.error-message {
+    background: #fff0f0;
+    color: #b42318;
+    padding: 12px;
+    margin: 10px;
+    border-radius: 12px;
+    font-size: 13px;
+}
+
+
+/* 6. PRODUCT RESULTS */
+
+.product-results {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    padding: 12px;
+}
+
+.product-results h3 {
+    color: #482779;
+    margin: 5px 0;
+}
+
+
+/* 7. PRODUCT CARD */
+
+.product-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px;
+    background: white;
+    border: 1px solid #e7d9ff;
+    border-radius: 18px;
+    box-shadow: 0 4px 15px rgba(90, 50, 150, 0.08);
+    transition: transform 0.25s ease;
+}
+
+.product-card:hover {
+    transform: translateY(-3px);
+}
+
+.product-image {
+    width: 105px;
+    height: 105px;
+    object-fit: contain;
+    border-radius: 12px;
+    background: #faf7ff;
+    flex-shrink: 0;
+}
+
+.product-details {
+    flex: 1;
+    min-width: 0;
+}
+
+.product-details h4 {
+    color: #38205e;
+    margin: 0 0 7px;
+}
+
+.product-details h3 {
+    color: #6e3cc1;
+    margin: 5px 0;
+}
+
+.product-details p {
+    font-size: 13px;
+    margin: 5px 0;
+}
+
+.product-details ul {
+    padding-left: 18px;
+    font-size: 12px;
+    color: #6b6080;
+}
+
+.product-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.product-actions button,
+.product-actions a {
+    padding: 8px 12px;
+    border: none;
+    border-radius: 20px;
+    background: #7544c5;
+    color: white;
+    font-size: 12px;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.product-actions button:hover,
+.product-actions a:hover {
+    background: #522a91;
+}
+
+
+/* 8. COMPARISON PANEL */
+
+.comparison-panel {
+    background: #f8f3ff;
+    border: 1px solid #ddc9ff;
+    border-radius: 18px;
+    padding: 15px;
+    margin: 12px;
+}
+
+.comparison-panel h3 {
+    color: #542d91;
+}
+
+.comparison-item {
+    background: white;
+    border-radius: 12px;
+    padding: 12px;
+    margin: 10px 0;
+}
+
+.comparison-item h4 {
+    color: #492c77;
+}
+
+.comparison-item p {
+    font-size: 13px;
+    color: #625776;
+}
+
+.comparison-item button,
+.comparison-panel > button {
+    border: none;
+    border-radius: 18px;
+    padding: 8px 13px;
+    background: #7544c5;
+    color: white;
+    cursor: pointer;
+}
+
+.best-product {
+    background: #e8f9ee;
+    color: #166534;
+    padding: 12px;
+    border-radius: 12px;
+    font-weight: bold;
+    font-size: 13px;
+}
+
+
+/* 9. RESPONSIVE DESIGN */
+
+@media (max-width: 600px) {
+
+    .chat-window {
+        width: calc(100vw - 20px);
+        height: min(80dvh, 650px);
+        right: 10px;
+        bottom: 10px;
+    }
+
+    .product-card {
+        flex-direction: column;
+    }
+
+    .product-image {
+        width: 100%;
+        height: 145px;
+    }
+
+    .product-actions {
+        width: 100%;
+    }
+
+    .header-actions button {
+        width: 34px;
+        height: 34px;
+        font-size: 19px;
+    }
+
+}
