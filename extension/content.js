@@ -93,188 +93,236 @@ function extractProduct() {
 
 extractProduct();
 
-// ---------- PART 2: Floating fox and chat window ----------
+// ---------- PART 2: The BuyBuddy widget (design by Person 3) ----------
 
-const foxUrl = chrome.runtime.getURL("fox.png");
+const ASSET = (name) => chrome.runtime.getURL("assets/" + name);
 
-const style = document.createElement("style");
-style.textContent = `
-  #bb-fox {
-    position: fixed; bottom: 20px; right: 20px;
-    width: 75px; height: auto; cursor: pointer;
-    border-radius: 20px;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.3);
-    z-index: 2147483647;
-    transition: transform 0.2s;
-  }
-  #bb-fox:hover { transform: scale(1.1); }
+async function createWidget() {
+  if (document.getElementById("buybuddy-host")) return;
 
-  #bb-chat {
-    position: fixed; bottom: 120px; right: 20px;
-    width: 330px; height: 460px;
-    background: white; border-radius: 16px;
-    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
-    z-index: 2147483647;
-    display: none; flex-direction: column;
-    font-family: Arial, sans-serif; overflow: hidden;
-  }
-  #bb-chat.open { display: flex; }
+  // A protected box, so Amazon and Flipkart styles can't change our design
+  const host = document.createElement("div");
+  host.id = "buybuddy-host";
+  host.style.cssText = "position:fixed;bottom:0;right:0;z-index:2147483647;";
+  const shadow = host.attachShadow({ mode: "open" });
 
-  #bb-header {
-    background: #ede7fb; padding: 10px 12px;
-    display: flex; align-items: center; gap: 10px;
-    color: #3b2a7a;
-  }
-  #bb-header img {
-    width: 40px; height: 40px; border-radius: 50%;
-    object-fit: cover; object-position: top;
-  }
-  #bb-header div { flex: 1; font-size: 15px; }
-  #bb-header small { color: #2e9e4f; font-size: 12px; }
-  #bb-close { cursor: pointer; font-size: 18px; }
-
-  #bb-messages {
-    flex: 1; overflow-y: auto; padding: 12px;
-    background: #faf8ff;
-  }
-  .bb-msg {
-    padding: 10px 12px; margin-bottom: 10px;
-    border-radius: 12px; font-size: 14px;
-    max-width: 85%; line-height: 1.4; color: #222;
-    white-space: pre-wrap;
-  }
-  .bb-bot { background: #ede7fb; }
-  .bb-user { background: #7c4dff; color: white; margin-left: auto; }
-
-  #bb-buttons { padding: 0 12px 8px; background: #faf8ff; }
-  .bb-quick {
-    display: block; width: 100%; margin-bottom: 6px;
-    padding: 8px; border: 1px solid #d6ccf5;
-    background: white; border-radius: 10px;
-    cursor: pointer; font-size: 13px; color: #3b2a7a;
-  }
-  .bb-quick:hover { background: #ede7fb; }
-
-  #bb-inputbar {
-    display: flex; gap: 6px; padding: 10px;
-    border-top: 1px solid #eee; background: white;
-  }
-  #bb-input {
-    flex: 1; padding: 8px 10px; border: 1px solid #ccc;
-    border-radius: 10px; font-size: 14px; color: #222;
-  }
-  #bb-send {
-    background: #7c4dff; color: white; border: none;
-    border-radius: 10px; padding: 0 14px;
-    cursor: pointer; font-size: 16px;
-  }
-`;
-document.head.appendChild(style);
-
-// The fox
-const fox = document.createElement("img");
-fox.id = "bb-fox";
-fox.src = foxUrl;
-document.body.appendChild(fox);
-
-// The chat window
-const chat = document.createElement("div");
-chat.id = "bb-chat";
-chat.innerHTML = `
-  <div id="bb-header">
-    <img src="${foxUrl}">
-    <div><b>BuyBuddy</b><br><small>● Online</small></div>
-    <span id="bb-close">✕</span>
-  </div>
-  <div id="bb-messages"></div>
-  <div id="bb-buttons">
-    <button class="bb-quick" data-q="Tell me about this product">🔍 About this product</button>
-    <button class="bb-quick" data-q="Is this worth buying?">⭐ Is this worth buying?</button>
-  </div>
-  <div id="bb-inputbar">
-    <input id="bb-input" placeholder="Ask me anything...">
-    <button id="bb-send">➤</button>
-  </div>
-`;
-document.body.appendChild(chat);
-
-const messages = chat.querySelector("#bb-messages");
-const input = chat.querySelector("#bb-input");
-
-function addMessage(text, who) {
-  const div = document.createElement("div");
-  div.className = "bb-msg " + (who === "user" ? "bb-user" : "bb-bot");
-  div.textContent = text;
-  messages.appendChild(div);
-  messages.scrollTop = messages.scrollHeight;
-  return div;
-}
-
-function showProductInfo() {
-  currentProduct = getProduct();
-  const p = currentProduct;
-  if (p.title) {
-    addMessage(
-      "I found this product:\n\n" +
-      "📦 " + p.title + "\n" +
-      "💰 " + (p.price || "Price not found") + "\n" +
-      "⭐ " + (p.rating || "No rating"),
-      "bot"
-    );
-  } else {
-    addMessage("Open a product page and I can tell you about it!", "bot");
-  }
-}
-
-// ---------- PART 3: Talk to the Flask server ----------
-
-function handleQuestion(question) {
-  addMessage(question, "user");
-  const thinking = addMessage("Thinking... 🦊", "bot");
-
-  chrome.runtime.sendMessage(
-    { type: "CHAT", message: question, product: getProduct() },
-    (response) => {
-      thinking.remove();
-      if (chrome.runtime.lastError || !response || !response.ok) {
-        addMessage("Oops! I couldn't reach the server. Is Flask running? 😢", "bot");
-      } else {
-        addMessage(response.reply, "bot");
-      }
+  // Load Person 3's CSS (through background.js)
+  let css = "";
+  try {
+    const res = await chrome.runtime.sendMessage({ type: "GET_CSS" });
+    if (res && res.ok) {
+      css = res.css.replace(/:root/g, ":host");
+    } else {
+      console.error("BuyBuddy: could not load widget.css", res && res.error);
     }
-  );
-}
-
-// Open and close
-let firstOpen = true;
-
-fox.addEventListener("click", () => {
-  chat.classList.toggle("open");
-  if (chat.classList.contains("open") && firstOpen) {
-    firstOpen = false;
-    addMessage("Hi! I'm BuyBuddy! 👋 How can I help you find the perfect product today?", "bot");
-    showProductInfo();
+  } catch (e) {
+    console.error("BuyBuddy: could not load widget.css", e);
   }
-});
 
-chat.querySelector("#bb-close").addEventListener("click", () => {
-  chat.classList.remove("open");
-});
+  const style = document.createElement("style");
+  style.textContent =
+    ":host { all: initial; font-family: 'Nunito', Arial, sans-serif; }\n" +
+    css +
+    "\n.hidden { display: none !important; }" +
+    "\n.message-content p { white-space: pre-wrap; }";
+  shadow.appendChild(style);
 
-// Quick buttons
-chat.querySelectorAll(".bb-quick").forEach((btn) => {
-  btn.addEventListener("click", () => handleQuestion(btn.dataset.q));
-});
+  const wrapper = document.createElement("div");
+  wrapper.innerHTML = `
+    <div class="buybuddy-widget">
 
-// Send button and Enter key
-function sendMessage() {
-  const text = input.value.trim();
-  if (!text) return;
-  input.value = "";
-  handleQuestion(text);
+      <button type="button" id="mascotButton" class="mascot-button" aria-label="Open BuyBuddy assistant">
+        <span class="mascot-glow"></span>
+        <img id="mascotFace" class="mascot-face" src="${ASSET("mascot-happy.png")}" alt="BuyBuddy mascot">
+        <span class="notification-dot"></span>
+      </button>
+
+      <section id="chatWindow" class="chat-window hidden" aria-label="BuyBuddy chat assistant">
+
+        <header class="chat-header">
+          <div class="bot-profile">
+            <div class="bot-avatar">
+              <img id="mascotHeaderFace" src="${ASSET("mascot-happy.png")}" alt="BuyBuddy">
+            </div>
+            <div>
+              <h3>BuyBuddy</h3>
+              <span class="online-status"><span></span>Online &amp; ready to help</span>
+            </div>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="minimizeButton" aria-label="Minimize chat" title="Minimize">−</button>
+            <button type="button" id="closeButton" aria-label="Close chat" title="Close">×</button>
+          </div>
+        </header>
+
+        <div id="chatMessages" class="chat-messages">
+          <div class="message bot-message">
+            <div class="message-avatar">
+              <img src="${ASSET("mascot-happy.png")}" alt="BuyBuddy">
+            </div>
+            <div class="message-content">
+              <p>Hi there! I'm <strong>BuyBuddy</strong>! ✨</p>
+              <p>Your little shopping companion is here! What are we looking for today?</p>
+              <span class="message-time">Just now</span>
+            </div>
+          </div>
+
+          <div class="suggestions">
+            <p>QUICK SUGGESTIONS</p>
+            <button type="button" class="suggestion-btn">🔍 Find products</button>
+            <button type="button" class="suggestion-btn">⭐ Compare products</button>
+            <button type="button" class="suggestion-btn">🏷️ Find best deals</button>
+          </div>
+        </div>
+
+        <footer class="chat-input-area">
+          <input type="text" id="userInput" placeholder="Ask me anything..."
+                 autocomplete="off" aria-label="Enter your message">
+          <button type="button" id="sendButton" aria-label="Send message">➤</button>
+        </footer>
+
+        <div class="chat-footer">Made with 💜 by BuyBuddy</div>
+      </section>
+    </div>
+  `;
+  shadow.appendChild(wrapper);
+  document.body.appendChild(host);
+
+  // ---------- Find the elements ----------
+  const $ = (id) => shadow.getElementById(id);
+  const mascotButton = $("mascotButton");
+  const mascotFace = $("mascotFace");
+  const mascotHeaderFace = $("mascotHeaderFace");
+  const chatWindow = $("chatWindow");
+  const chatMessages = $("chatMessages");
+  const userInput = $("userInput");
+
+  // ---------- Mascot moods ----------
+  const expressions = {
+    happy: "mascot-happy.png",
+    thinking: "mascot-thinking.png",
+    excited: "mascot-excited.png",
+    curious: "mascot-curious.png",
+    confused: "mascot-confused.png",
+    sleeping: "mascot-sleeping.png"
+  };
+
+  function updateMascot(state) {
+    if (!expressions[state]) return;
+    mascotFace.src = ASSET(expressions[state]);
+    mascotHeaderFace.src = ASSET(expressions[state]);
+  }
+
+  // ---------- Messages ----------
+  function addMessage(text, sender) {
+    const messageDiv = document.createElement("div");
+    messageDiv.classList.add("message");
+
+    if (sender === "user") {
+      messageDiv.classList.add("user-message");
+    } else {
+      const avatar = document.createElement("div");
+      avatar.className = "message-avatar";
+      const img = document.createElement("img");
+      img.src = ASSET("mascot-happy.png");
+      img.alt = "BuyBuddy";
+      avatar.appendChild(img);
+      messageDiv.appendChild(avatar);
+    }
+
+    const content = document.createElement("div");
+    content.className = "message-content";
+    const p = document.createElement("p");
+    p.textContent = text;
+    content.appendChild(p);
+    messageDiv.appendChild(content);
+
+    chatMessages.appendChild(messageDiv);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    return messageDiv;
+  }
+
+  function showProductInfo() {
+    currentProduct = getProduct();
+    const p = currentProduct;
+    if (p.title) {
+      addMessage(
+        "I found this product:\n\n" +
+        "📦 " + p.title + "\n" +
+        "💰 " + (p.price || "Price not found") + "\n" +
+        "⭐ " + (p.rating || "No rating"),
+        "bot"
+      );
+    }
+  }
+
+  // ---------- Open, close, minimize ----------
+  let firstOpen = true;
+
+  mascotButton.addEventListener("click", () => {
+    chatWindow.classList.remove("hidden");
+    mascotButton.style.display = "none";
+    updateMascot("happy");
+    userInput.focus();
+    if (firstOpen) {
+      firstOpen = false;
+      showProductInfo();
+    }
+  });
+
+  $("closeButton").addEventListener("click", () => {
+    chatWindow.classList.add("hidden");
+    mascotButton.style.display = "flex";
+    updateMascot("happy");
+  });
+
+  $("minimizeButton").addEventListener("click", () => {
+    chatWindow.classList.add("hidden");
+    mascotButton.style.display = "flex";
+    updateMascot("sleeping");
+  });
+
+  // ---------- Send a message to the backend ----------
+  function sendMessage() {
+    const text = userInput.value.trim();
+    if (!text) return;
+
+    addMessage(text, "user");
+    userInput.value = "";
+    updateMascot("thinking");
+    const thinking = addMessage("Thinking... 🦊", "bot");
+
+    chrome.runtime.sendMessage(
+      { type: "CHAT", message: text, product: getProduct() },
+      (response) => {
+        thinking.remove();
+        if (chrome.runtime.lastError || !response || !response.ok) {
+          addMessage("Oops! I couldn't reach the server. Is the backend running? 😢", "bot");
+          updateMascot("confused");
+        } else {
+          addMessage(response.reply, "bot");
+          updateMascot(response.mascot_state || "happy");
+        }
+      }
+    );
+  }
+
+  $("sendButton").addEventListener("click", sendMessage);
+
+  userInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  // Quick suggestion buttons
+  chatMessages.addEventListener("click", (e) => {
+    const button = e.target.closest(".suggestion-btn");
+    if (!button) return;
+    userInput.value = button.textContent.replace(/^[^\w]+/, "").trim();
+    sendMessage();
+  });
 }
 
-chat.querySelector("#bb-send").addEventListener("click", sendMessage);
-input.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") sendMessage();
-});
+createWidget();
