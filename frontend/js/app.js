@@ -1,121 +1,115 @@
 
-document.addEventListener("DOMContentLoaded", () => {
+// ======================================
+// BUYBUDDY MAIN CHATBOT
+// ======================================
 
-    // =================================
+function initializeBuyBuddy(root, options = {}) {
+
+    // ======================================
     // 1. GET HTML ELEMENTS
-    // =================================
+    // ======================================
 
-    const mascotButton = document.getElementById("mascotButton");
-    const chatWindow = document.getElementById("chatWindow");
+    const mascotButton = root.querySelector("#mascotButton");
+    const mascotFace = root.querySelector("#mascotFace");
+    const chatWindow = root.querySelector("#chatWindow");
 
-    const closeButton = document.getElementById("closeButton");
-    const minimizeButton = document.getElementById("minimizeButton");
+    const closeButton = root.querySelector("#closeButton");
+    const minimizeButton = root.querySelector("#minimizeButton");
+    const newChatButton = root.querySelector("#newChatButton");
 
-    const sendButton = document.getElementById("sendButton");
-    const userInput = document.getElementById("userInput");
+    const sendButton = root.querySelector("#sendButton");
+    const userInput = root.querySelector("#userInput");
+    const chatMessages = root.querySelector("#chatMessages");
 
-    const chatMessages = document.getElementById("chatMessages");
-    const mascotFace = document.getElementById("mascotFace");
+    const doc = root.ownerDocument || document;
 
 
-    // =================================
-    // 2. CHECK HTML ELEMENTS
-    // =================================
+    // ======================================
+    // 2. CHECK REQUIRED HTML ELEMENTS
+    // ======================================
 
     if (
         !mascotButton ||
+        !mascotFace ||
         !chatWindow ||
         !closeButton ||
         !minimizeButton ||
         !sendButton ||
         !userInput ||
-        !chatMessages ||
-        !mascotFace
+        !chatMessages
     ) {
-        console.error("BuyBuddy: One or more HTML elements are missing.");
+
+        console.error(
+            "BuyBuddy: Required HTML elements are missing."
+        );
+
         return;
+
     }
 
 
-    // =================================
-    // 3. UPDATE MASCOT EMOTIONS
-    // =================================
+    // ======================================
+    // 3. HELPER FUNCTIONS
+    // ======================================
 
-    function updateMascot(state) {
+    function changeMascot(state) {
 
-        const expressions = {
+        if (typeof window.updateMascot === "function") {
 
-            happy: "assets/mascot-happy.png",
+            window.updateMascot(state, root);
 
-            thinking: "assets/mascot-thinking.png",
+        } else {
 
-            excited: "assets/mascot-excited.png",
-
-            curious: "assets/mascot-curious.png",
-
-            confused: "assets/mascot-confused.png",
-
-            sleeping: "assets/mascot-sleeping.png"
-
-        };
-
-        if (expressions[state]) {
-
-            mascotFace.src = expressions[state];
-
-            mascotFace.alt = "BuyBuddy " + state + " expression";
-
-            mascotFace.onerror = () => {
-                console.error(
-                    "BuyBuddy mascot image not found:",
-                    expressions[state]
-                );
+            const expressions = {
+                happy: "mascot-happy.png",
+                thinking: "mascot-thinking.png",
+                excited: "mascot-excited.png",
+                curious: "mascot-curious.png",
+                confused: "mascot-confused.png",
+                sleeping: "mascot-sleeping.png"
             };
 
+            if (expressions[state]) {
+
+                mascotFace.src =
+                    `${options.assetBaseUrl || "assets/"}${expressions[state]}`;
+
+            }
+
         }
 
     }
 
 
-    // Initial mascot expression
-function updateMascot(state) {
+    function showErrorMessage(message) {
 
-    const expressions = {
+        if (typeof window.showError === "function") {
 
-        happy: "assets/mascot-happy.png",
+            window.showError(message, root);
 
-        thinking: "assets/mascot-thinking.png",
+        } else {
 
-        excited: "assets/mascot-excited.png",
+            addMessage("⚠️ " + message, "bot");
 
-        curious: "assets/mascot-curious.png",
-
-        confused: "assets/mascot-confused.png",
-
-        sleeping: "assets/mascot-sleeping.png"
-
-    };
-
-    if (expressions[state]) {
-
-        // Floating mascot
-        mascotFace.src = expressions[state];
-
-        // Chat header mascot
-        const headerMascot =
-            document.getElementById("mascotHeaderFace");
-
-        if (headerMascot) {
-            headerMascot.src = expressions[state];
         }
 
     }
 
-}
 
-    // =================================
-    // 4. OPEN CHATBOT
-    // =================================
+    // ======================================
+    // 4. INITIALIZE CONNECTION STATUS
+    // ======================================
+
+    if (typeof window.initializeConnectionStatus === "function") {
+
+        window.initializeConnectionStatus(root);
+
+    }
+
+
+    // ======================================
+    // 5. OPEN CHATBOT
+    // ======================================
 
     mascotButton.addEventListener("click", () => {
 
@@ -123,16 +117,16 @@ function updateMascot(state) {
 
         mascotButton.style.display = "none";
 
-        updateMascot("happy");
+        changeMascot("happy");
 
         userInput.focus();
 
     });
 
 
-    // =================================
-    // 5. CLOSE CHATBOT
-    // =================================
+    // ======================================
+    // 6. CLOSE CHATBOT
+    // ======================================
 
     closeButton.addEventListener("click", () => {
 
@@ -140,14 +134,14 @@ function updateMascot(state) {
 
         mascotButton.style.display = "flex";
 
-        updateMascot("happy");
+        changeMascot("happy");
 
     });
 
 
-    // =================================
-    // 6. MINIMIZE CHATBOT
-    // =================================
+    // ======================================
+    // 7. MINIMIZE CHATBOT
+    // ======================================
 
     minimizeButton.addEventListener("click", () => {
 
@@ -155,190 +149,196 @@ function updateMascot(state) {
 
         mascotButton.style.display = "flex";
 
-        updateMascot("sleeping");
+        changeMascot("sleeping");
 
     });
 
 
-    // =================================
-    // 7. ADD CHAT MESSAGES
-    // =================================
+    // ======================================
+    // 8. ADD MESSAGES TO CHAT
+    // ======================================
 
     function addMessage(message, sender) {
 
-        const messageDiv = document.createElement("div");
+        const messageDiv = doc.createElement("div");
 
         messageDiv.classList.add("message");
 
 
-        // User or Bot message
         if (sender === "user") {
 
             messageDiv.classList.add("user-message");
 
         } else {
 
-            const avatar = document.createElement("div");
+            messageDiv.classList.add("bot-message");
+
+            const avatar = doc.createElement("div");
 
             avatar.className = "message-avatar";
 
-            const avatarImage = document.createElement("img");
+            const image = doc.createElement("img");
 
-            avatarImage.src = "assets/mascot-happy.png";
-            avatarImage.alt = "BuyBuddy";
+            image.src =
+                `${options.assetBaseUrl || "assets/"}mascot-happy.png`;
 
-            avatar.appendChild(avatarImage);
-            
+            image.alt = "BuyBuddy";
+
+            avatar.appendChild(image);
+
             messageDiv.appendChild(avatar);
 
         }
 
 
-        // Message content
-        const content = document.createElement("div");
+        const content = doc.createElement("div");
 
         content.className = "message-content";
 
-
-        const paragraph = document.createElement("p");
+        const paragraph = doc.createElement("p");
 
         paragraph.textContent = message;
 
         content.appendChild(paragraph);
 
-
         messageDiv.appendChild(content);
 
         chatMessages.appendChild(messageDiv);
 
-
-        // Automatically scroll to latest message
         chatMessages.scrollTop = chatMessages.scrollHeight;
 
     }
 
 
-    // =================================
-    // 8. SAMPLE BOT RESPONSES
-    // =================================
+    // ======================================
+    // 9. MOCK BOT RESPONSE
+    // ======================================
 
-    function botResponse(userMessage) {
+    
+// ======================================
+// 9. REAL AI BACKEND RESPONSE
+// ======================================
 
-        const message = userMessage.toLowerCase();
+async function botResponse(userMessage) {
 
-        let reply;
+    // Show thinking expression
+    changeMascot("thinking");
 
-        let emotion = "curious";
+    // Show typing indicator
+    if (typeof window.showTypingIndicator === "function") {
+        window.showTypingIndicator(root);
+    }
 
+    try {
 
-        if (message.includes("headphone")) {
+        // Call Flask backend
+        const response = await window.BuyBuddyAPI.sendMessage(
+            userMessage
+        );
 
-            reply = "Let's find some amazing headphones! What is your budget? 🎧";
+        // Remove typing indicator
+        if (typeof window.removeTypingIndicator === "function") {
+            window.removeTypingIndicator(root);
+        }
 
-            emotion = "excited";
+        // Display AI-generated response
+        addMessage(
+            response.reply || "I couldn't generate a response.",
+            "bot"
+        );
+
+        // Update mascot expression
+        changeMascot(response.mascot_state || "happy");
+
+        // Display actual backend recommendations
+        if (
+            Array.isArray(response.recommendations) &&
+            response.recommendations.length > 0
+        ) {
+
+            if (typeof window.renderProductCards === "function") {
+
+                window.renderProductCards(
+                    response.recommendations,
+                    root
+                );
+
+            }
 
         }
 
-        else if (message.includes("laptop")) {
+    } catch (error) {
 
-            reply = "Sure! Are you looking for a laptop for gaming, programming or everyday use? 💻";
-
-            emotion = "curious";
-
+        // Remove typing indicator
+        if (typeof window.removeTypingIndicator === "function") {
+            window.removeTypingIndicator(root);
         }
 
-        else if (message.includes("compare")) {
+        changeMascot("confused");
 
-            reply = "Absolutely! Select the products you want me to compare. ⭐";
+        console.error("BuyBuddy API Error:", error);
 
-            emotion = "excited";
-
-        }
-
-        else if (message.includes("deal")) {
-
-            reply = "Let's hunt for the best shopping deals! 🏷️";
-
-            emotion = "excited";
-
-        }
-
-        else if (message.includes("hello") || message.includes("hi")) {
-
-            reply = "Hey there! Welcome to BuyBuddy. What would you like to shop for? 💜";
-
-            emotion = "happy";
-
-        }
-
-        else if (message.includes("budget")) {
-
-            reply = "Great! Tell me which product category you're interested in and I'll help you find options.";
-
-            emotion = "curious";
-
-        }
-
-        else {
-
-            reply = "I'd love to help! Tell me the product category, budget and features you're looking for. ✨";
-
-            emotion = "confused";
-
-        }
-
-
-        // Display bot response after a short delay
-        setTimeout(() => {
-
-            addMessage(reply, "bot");
-
-            updateMascot(emotion);
-
-        }, 700);
+        showErrorMessage(
+            "I'm having trouble connecting to my AI brain. Please check whether the backend is running."
+        );
 
     }
 
-
-    // =================================
-    // 9. SEND USER MESSAGE
-    // =================================
-
-    function sendMessage() {
-
-        const message = userInput.value.trim();
-
-        if (!message) return;
+}
 
 
-        // Display user message
-        addMessage(message, "user");
+    
+// ======================================
+// 10. SEND MESSAGE
+// ======================================
 
+async function sendMessage() {
 
-        // Clear input
-        userInput.value = "";
+    const message = userInput.value.trim();
 
+    if (!message) return;
 
-        // Show thinking expression
-        updateMascot("thinking");
+    if (!navigator.onLine) {
 
+        showErrorMessage(
+            "You appear to be offline. Please check your internet connection."
+        );
 
-        // Generate bot response
-        botResponse(message);
+        return;
+    }
+
+    // Display user message
+    addMessage(message, "user");
+
+    userInput.value = "";
+
+    // Prevent multiple simultaneous messages
+    sendButton.disabled = true;
+
+    try {
+
+        await botResponse(message);
+
+    } finally {
+
+        sendButton.disabled = false;
+        userInput.focus();
 
     }
 
+}
 
-    // =================================
-    // 10. SEND BUTTON
-    // =================================
+
+    // ======================================
+    // 11. SEND BUTTON
+    // ======================================
 
     sendButton.addEventListener("click", sendMessage);
 
 
-    // =================================
-    // 11. ENTER KEY SUPPORT
-    // =================================
+    // ======================================
+    // 12. ENTER KEY
+    // ======================================
 
     userInput.addEventListener("keydown", (event) => {
 
@@ -353,32 +353,148 @@ function updateMascot(state) {
     });
 
 
-    // =================================
-    // 12. QUICK SUGGESTION BUTTONS
-    // =================================
+    // ======================================
+    // 13. QUICK SUGGESTIONS
+    // ======================================
 
     chatMessages.addEventListener("click", (event) => {
 
-        const button = event.target.closest(".suggestion-btn");
+        const target = event.target;
 
-        if (!button) return;
+        const button = target.closest
+            ? target.closest(".suggestion-btn")
+            : null;
 
+        if (!button || !chatMessages.contains(button)) return;
 
-        userInput.value = button.textContent
-            .replace(/^[^\w]+/, "")
-            .trim();
+        const suggestion = button.textContent.trim();
 
+        userInput.value = suggestion;
 
         sendMessage();
 
     });
 
 
-    // =================================
-    // 13. INITIALIZATION MESSAGE
-    // =================================
+    // ======================================
+    // 14. NEW CHAT
+    // ======================================
 
-    console.log("BuyBuddy chatbot initialized successfully!");
+    if (newChatButton) {
 
+        newChatButton.addEventListener("click", () => {
+
+            // Clear previous messages
+
+            chatMessages.innerHTML = "";
+
+
+            // Reset product comparison
+
+            if (typeof window.resetComparison === "function") {
+
+                window.resetComparison(root);
+
+            }
+
+
+            // Reset mascot expression
+
+            changeMascot("happy");
+
+
+            // Add welcome message
+
+            addMessage(
+                "Hi there! I'm BuyBuddy! ✨ What are we shopping for today?",
+                "bot"
+            );
+
+
+            // Restore quick suggestions
+
+            const suggestions = doc.createElement("div");
+
+            suggestions.className = "suggestions";
+
+            suggestions.innerHTML = `
+                <p>QUICK SUGGESTIONS</p>
+
+                <button class="suggestion-btn">
+                    🔍 Find products
+                </button>
+
+                <button class="suggestion-btn">
+                    ⭐ Compare products
+                </button>
+
+                <button class="suggestion-btn">
+                    🏷️ Find best deals
+                </button>
+            `;
+
+            chatMessages.appendChild(suggestions);
+
+
+            // Clear input
+
+            userInput.value = "";
+
+            userInput.focus();
+
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+        });
+
+    }
+
+
+    // ======================================
+    // 15. INITIAL STATE
+    // ======================================
+
+    changeMascot("happy");
+
+    console.log(
+        "BuyBuddy frontend initialized successfully!"
+    );
+
+
+    // Return useful methods for future integration
+
+    return {
+        sendMessage,
+        addMessage,
+        reset: () => {
+            chatMessages.innerHTML = "";
+            userInput.value = "";
+            changeMascot("happy");
+        }
+    };
+
+}
+
+
+// ======================================
+// 16. EXPOSE INITIALIZER FOR EXTENSION
+// ======================================
+
+window.initializeBuyBuddy = initializeBuyBuddy;
+
+
+// ======================================
+// 17. STANDALONE WEBSITE INITIALIZATION
+// ======================================
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    // Initialize only when the standalone HTML
+    // contains the BuyBuddy elements in the main document.
+
+    if (document.getElementById("mascotButton")) {
+
+        initializeBuyBuddy(document);
+
+    }
 
 });
